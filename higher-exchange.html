@@ -1,0 +1,1295 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Rotate and explore a live sheet diagram of the four-dimensional higher exchange.">
+  <meta name="theme-color" content="#ffffff">
+  <title>A higher exchange</title>
+  <link rel="icon" href="data:,">
+  <style>
+:root {
+  color-scheme: light;
+  background: #fff;
+  --accent: #286087;
+  --border: #dce5eb;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+button, input { font: inherit; }
+button, input[type="range"] { cursor: pointer; }
+button:disabled, input:disabled { cursor: default; opacity: .48; }
+button:focus-visible, input:focus-visible, canvas:focus-visible {
+  outline: 2px solid #226b99;
+  outline-offset: 3px;
+}
+.exchange {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+}
+.exchange-title {
+  justify-self: center;
+  max-width: calc(100% - 2rem);
+  margin: .8rem 0 .25rem;
+  padding: .45rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: .6rem;
+  background: #fff;
+  color: #23465f;
+  font: 600 clamp(1.6rem, 3.5vw, 2.45rem) / 1.15 Georgia, serif;
+  text-align: center;
+}
+.viewers {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.exchange-equals {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 0 .65rem;
+  background: #fff;
+  color: #23465f;
+  font: 600 clamp(2.6rem, 5vw, 3.6rem) / 1 Georgia, serif;
+  pointer-events: none;
+}
+.viewer {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: .35rem;
+  padding: .5rem 0 max(1rem, env(safe-area-inset-bottom));
+}
+.viewer ~ .viewer { border-inline-start: 1px solid var(--border); }
+@media (max-width: 42rem) {
+  .exchange { height: auto; }
+  .viewers {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 1.5rem;
+  }
+  .viewers::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    border-block-start: 1px solid var(--border);
+  }
+  .viewer { height: max(18rem, 50dvh); }
+  .viewer ~ .viewer { border-inline-start: 0; }
+}
+.diagram-stage { position: relative; }
+.diagram-stage canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+canvas:focus-visible { outline-offset: -4px; }
+canvas[data-dragging] { cursor: grabbing; }
+.point-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: #13171b;
+  font-size: 1.25rem;
+  text-shadow: 0 0 2px #fff, 0 0 4px #fff;
+}
+.point-label {
+  position: absolute;
+  white-space: nowrap;
+  transform: translate(var(--label-x, 4px), var(--label-y, 2px));
+}
+.point-label[data-left] { --label-x: calc(-100% - 4px); }
+.point-label[data-upper] { --label-y: calc(-100% - 2px); }
+.meeting-label {
+  --label-y: -50%;
+  color: #a83154;
+  font-size: 1.4rem;
+}
+.meeting-label[hidden] { display: none; }
+.controls {
+  justify-self: center;
+  width: min(25rem, calc(100% - 2rem));
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .23rem .29rem;
+  border: 1px solid var(--border);
+  border-radius: .7rem;
+  background: #fff;
+}
+.shared-playback {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  width: min(22rem, 32%);
+  transform: translateX(-50%);
+  text-align: center;
+}
+.shared-playback .controls { width: 100%; }
+@media (width > 42rem) {
+  .viewer .controls {
+    justify-self: start;
+    width: min(25rem, calc(100% - min(11rem, 32%) - 2rem));
+    margin-inline: 1rem;
+  }
+  .viewer ~ .viewer .controls { justify-self: end; }
+}
+@media (max-width: 42rem) {
+  .shared-playback {
+    position: static;
+    justify-self: center;
+    width: min(25rem, calc(100% - 2rem));
+    margin-bottom: max(1rem, env(safe-area-inset-bottom));
+    transform: none;
+  }
+}
+.controls button {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: .46rem;
+  background: #fff;
+  color: #295675;
+}
+.controls button:hover:not(:disabled) { background: #edf4f8; }
+.controls button:active:not(:disabled) { background: #e4eff5; }
+.controls svg {
+  display: block;
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.playback[data-playing="true"] .icon-play,
+.playback[data-playing="false"] .icon-pause { display: none; }
+.timeline {
+  flex: 1;
+  min-width: 2.75rem;
+  height: 2.75rem;
+  margin: 0 .22rem;
+  appearance: none;
+  background: transparent;
+  --position: 0%;
+}
+.timeline::-webkit-slider-runnable-track {
+  height: .28rem;
+  border-radius: .3rem;
+  background: linear-gradient(to right, var(--accent) var(--position), #dbe6ed var(--position));
+}
+.timeline::-moz-range-track { height: .28rem; border-radius: .3rem; background: #dbe6ed; }
+.timeline::-moz-range-progress { height: .28rem; border-radius: .3rem; background: var(--accent); }
+.timeline::-webkit-slider-thumb {
+  appearance: none;
+  width: .86rem;
+  height: .86rem;
+  margin-top: -.29rem;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.timeline::-moz-range-thumb { width: .68rem; height: .68rem; border: 2px solid #fff; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+</style>
+</head>
+<body>
+  <main class="exchange" aria-labelledby="exchange-title">
+    <h1 class="exchange-title" id="exchange-title">A higher exchange</h1>
+    <div class="viewers">
+      <section class="viewer" aria-label="Animation 1"></section>
+      <span class="exchange-equals">=</span>
+      <section class="viewer" aria-label="Animation 2" data-reverse></section>
+    </div>
+    <div class="shared-playback"></div>
+  </main>
+  <template id="viewer-template">
+    <div class="diagram-stage">
+      <canvas tabindex="0" aria-label="Interactive sheet diagram. Drag or use arrow keys to rotate. Use plus and minus to zoom."></canvas>
+      <div class="point-labels" hidden>
+        <math class="point-label" data-point="Bp"><msup><mi>B</mi><mo>+</mo></msup></math>
+        <math class="point-label" data-point="Ap"><msup><mi>A</mi><mo>+</mo></msup></math>
+        <math class="point-label" data-point="Am" data-upper><msup><mi>A</mi><mo>−</mo></msup></math>
+        <math class="point-label" data-point="Bm" data-upper><msup><mi>B</mi><mo>−</mo></msup></math>
+        <math class="point-label meeting-label" data-meeting="mS" hidden><mi>σ</mi></math>
+        <math class="point-label meeting-label" data-meeting="mT" hidden><mi>τ</mi></math>
+      </div>
+    </div>
+    <span class="sr-only" role="status"></span>
+    <div class="controls" role="group" aria-label="Diagram controls">
+      <button class="playback" type="button" aria-label="Play animation" data-playing="false">
+        <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/>
+        </svg>
+        <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <rect x="14" y="4" width="4" height="16" rx="1"/>
+          <rect x="6" y="4" width="4" height="16" rx="1"/>
+        </svg>
+      </button>
+      <input class="timeline" type="range" min="0" value="0" step="0.01" aria-label="Playback position">
+      <button class="reset-playback" type="button" aria-label="Reset animation">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M3 12a9 9 0 1 1 9 9 9.75 9.75 0 0 1-6.74-2.74L3 15"/>
+          <path d="M3 21v-6h6"/>
+        </svg>
+      </button>
+    </div>
+    <!-- Lucide icons (https://lucide.dev/). ISC License.
+    Copyright (c) 2026 Lucide Icons and Contributors
+    Permission to use, copy, modify, and/or distribute this software for any
+    purpose with or without fee is hereby granted, provided that the above
+    copyright notice and this permission notice appear in all copies.
+    THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+    WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+    MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+    ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+    WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+    ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+    OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+    -->
+  </template>
+<script>
+(() => {
+'use strict';
+// Generated by export_model.py.
+const model = {
+  "fps": 24,
+  "frames": 144,
+  "radius": 0.98,
+  "halfHeight": 1.91,
+  "outerWidth": 0.76,
+  "cameraScale": 4.9,
+  "azimuth": 0,
+  "elevation": 18,
+  "sheetOpacity": 0.56,
+  "shades": [
+    [
+      0.0,
+      "91B8D2"
+    ],
+    [
+      0.5,
+      "A8CCE2"
+    ],
+    [
+      1.0,
+      "C5DFEE"
+    ]
+  ],
+  "ink": "13171B",
+  "edge": "6B96B1",
+  "wireWidth": 0.013,
+  "edgeWidth": 0.006,
+  "dotRadius": 0.037,
+  "dash": 0.055,
+  "gap": 0.045,
+  "sampleCount": 120,
+  "startHeights": {
+    "Bp": -0.83,
+    "Am": 0.83,
+    "Ap": -0.64,
+    "Bm": 0.93
+  },
+  "sides": {
+    "Bp": -1,
+    "Am": -1,
+    "Ap": 1,
+    "Bm": 1,
+    "mS": -1,
+    "mT": 1
+  },
+  "rewrites": [
+    {
+      "dots": [
+        "Bp",
+        "Am"
+      ],
+      "merged": "mS",
+      "height": -0.1,
+      "frames": [
+        13,
+        38,
+        63
+      ]
+    },
+    {
+      "dots": [
+        "Ap",
+        "Bm"
+      ],
+      "merged": "mT",
+      "height": 0.13,
+      "frames": [
+        79,
+        104,
+        129
+      ]
+    }
+  ],
+  "wires": [
+    {
+      "name": "gdr",
+      "from": [
+        -0.9800000190734863,
+        0.0,
+        -1.909999966621399
+      ],
+      "to": "Bp"
+    },
+    {
+      "name": "fd",
+      "from": "Bp",
+      "to": "Am"
+    },
+    {
+      "name": "gdl",
+      "from": "Am",
+      "to": [
+        -0.9800000190734863,
+        0.0,
+        1.909999966621399
+      ]
+    },
+    {
+      "name": "gul",
+      "from": [
+        0.9800000190734863,
+        0.0,
+        -1.909999966621399
+      ],
+      "to": "Ap"
+    },
+    {
+      "name": "fu",
+      "from": "Ap",
+      "to": "Bm"
+    },
+    {
+      "name": "gur",
+      "from": "Bm",
+      "to": [
+        0.9800000190734863,
+        0.0,
+        1.909999966621399
+      ]
+    },
+    {
+      "name": "fl",
+      "from": "Ap",
+      "to": "Am",
+      "angles": [
+        0,
+        -3.141592653589793
+      ]
+    },
+    {
+      "name": "fr",
+      "from": "Bp",
+      "to": "Bm",
+      "angles": [
+        3.141592653589793,
+        0
+      ]
+    }
+  ]
+};
+
+
+const {radius, halfHeight, outerWidth, sampleCount, dash, gap} = model;
+const duration = model.frames / model.fps;
+const tau = 2 * Math.PI;
+const seamTolerance = 0.003;
+const sampleSpacing = 0.024;
+const trailWidth = 0.022;
+const trailTransmission = 0.78;
+const railTravel = [-1.08, 2.4, 0];
+
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const lerp = (a, b, t) => a + (b - a) * t;
+const lerpPoint = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const wallPoint = (angle, z) => [radius * Math.cos(angle), radius * Math.sin(angle), z];
+const dotPosition = (name, height) => [radius * model.sides[name], 0, height];
+
+function orthographicCamera(yaw, pitch) {
+  const sinYaw = Math.sin(yaw);
+  const cosYaw = Math.cos(yaw);
+  const sinPitch = Math.sin(pitch);
+  const cosPitch = Math.cos(pitch);
+  return {
+    right: [cosYaw, sinYaw, 0],
+    up: [-sinYaw * sinPitch, cosYaw * sinPitch, cosPitch],
+    toward: [sinYaw * cosPitch, -cosYaw * cosPitch, sinPitch],
+  };
+}
+
+function rewriteHeight(initial, height, frame, [start, meet, stop]) {
+  const span = frame < meet ? meet - start : stop - meet;
+  const distance = Math.abs(frame - meet) / span;
+  if (distance >= 1) return initial;
+  const displacement = Math.sin(distance * Math.PI / 2);
+  return lerp(height, initial, displacement * displacement);
+}
+
+function frameAt(time, reverse) {
+  const elapsed = time * model.fps;
+  return reverse ? 1 + model.frames - elapsed : 1 + elapsed;
+}
+
+function diagramOffset(time) {
+  return railTravel.map(distance => distance * (time / duration - 0.5));
+}
+
+function diagram(frame) {
+  const heights = {...model.startHeights};
+  const shown = new Map(Object.keys(heights).map(name => [name, [name]]));
+  for (const {dots, merged, height, frames} of model.rewrites) {
+    const [, meet] = frames;
+    for (const name of dots) {
+      heights[name] = rewriteHeight(heights[name], height, frame, frames);
+    }
+    heights[merged] = height;
+    if (frame === meet) {
+      for (const name of dots) shown.delete(name);
+      shown.set(merged, dots);
+    }
+  }
+  const points = Object.fromEntries(Object.entries(heights).map(([name, height]) => [name, dotPosition(name, height)]));
+  const wires = model.wires.map(({from, to, angles}) => {
+    const start = points[from] ?? from;
+    const end = points[to] ?? to;
+    if (!angles) return [start, end];
+    const path = [start];
+    for (let i = 1; i < sampleCount; i++) {
+      const t = i / sampleCount;
+      const height = lerp(start[2], end[2], (1 - Math.cos(Math.PI * t)) / 2);
+      path.push(wallPoint(lerp(angles[0], angles[1], t), height));
+    }
+    path.push(end);
+    return path;
+  });
+  const dots = Array.from(shown, ([name, labels]) => ({
+    point: points[name],
+    scale: name in model.startHeights ? 1 : 1.10,
+    labels,
+  }));
+  return {wires, dots};
+}
+
+function railGeometry(time, reverse) {
+  const trails = [];
+  const meetings = [];
+  if (time === 0) return {trails, meetings};
+
+  const samples = [];
+  const elapsedFrames = time * model.fps;
+  for (let elapsed = 0; elapsed < elapsedFrames; elapsed++) {
+    const frame = reverse ? 1 + model.frames - elapsed : 1 + elapsed;
+    samples.push({frame, offset: diagramOffset(elapsed / model.fps)});
+  }
+  samples.push({frame: frameAt(time, reverse), offset: diagramOffset(time)});
+  for (const {dots, merged, height, frames} of model.rewrites) {
+    for (const name of dots) {
+      const [x, y, z] = dotPosition(name, model.startHeights[name]);
+      trails.push(samples.map(({frame, offset}) => [
+        x + offset[0], y + offset[1], rewriteHeight(z, height, frame, frames),
+      ]));
+    }
+    const [, meet] = frames;
+    const meeting = samples.find(({frame}) => frame === meet);
+    if (meeting) {
+      const [x, y, z] = dotPosition(merged, height);
+      meetings.push({name: merged, point: [x + meeting.offset[0], y + meeting.offset[1], z]});
+    }
+  }
+  return {trails, meetings};
+}
+
+function coveringSheets([x, y, z], [dx, dy, dz]) {
+  const a = dx * dx + dy * dy;
+  const b = x * dx + y * dy;
+  const discriminant = b * b - a * (x * x + y * y - radius * radius);
+  let first = -Infinity;
+  let second = -Infinity;
+  let count = 0;
+  if (discriminant > 1e-10) {
+    const root = Math.sqrt(discriminant);
+    const entry = (-b - root) / a;
+    const exit = (-b + root) / a;
+    if (entry > seamTolerance && Math.abs(z + entry * dz) <= halfHeight + 1e-7) {
+      first = entry;
+      count++;
+    }
+    if (exit > seamTolerance && exit - first > 1e-5 && Math.abs(z + exit * dz) <= halfHeight + 1e-7) {
+      second = exit;
+      count++;
+    }
+  }
+  if (Math.abs(dy) > 1e-8) {
+    const sheet = -y / dy;
+    const across = Math.abs(x + sheet * dx);
+    if (sheet > seamTolerance && across >= radius - 1e-7 && across <= radius + outerWidth + 1e-7 &&
+        Math.abs(z + sheet * dz) <= halfHeight + 1e-7 &&
+        Math.abs(sheet - first) > 1e-5 && Math.abs(sheet - second) > 1e-5) count++;
+  }
+  return count;
+}
+
+const rims = [-halfHeight, halfHeight].map(z => Array.from({length: 2 * sampleCount + 1}, (_, i) => wallPoint(tau * i / (2 * sampleCount), z)));
+const wingEdges = [-1, 1].map(side => {
+  const inner = side * radius;
+  const outer = side * (radius + outerWidth);
+  return [[inner, 0, -halfHeight], [outer, 0, -halfHeight], [outer, 0, halfHeight], [inner, 0, halfHeight]];
+});
+
+function silhouette({right}) {
+  return [-1, 1].map(side => [-halfHeight, halfHeight].map(z => [side * radius * right[0], side * radius * right[1], z]));
+}
+
+function project(point, {right, up}) {
+  return [dot(point, right), dot(point, up)];
+}
+
+function* strokeRuns(path, camera) {
+  const samples = [path[0]];
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1];
+    const b = path[i];
+    const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / sampleSpacing));
+    for (let j = 1; j <= steps; j++) samples.push(lerpPoint(a, b, j / steps));
+  }
+  const projected = samples.map(point => project(point, camera));
+  const coverage = samples.map(point => coveringSheets(point, camera.toward));
+  let distance = 0;
+  let run = [[...projected[0], distance]];
+  for (let i = 1; i < samples.length; i++) {
+    const [x0, y0] = projected[i - 1];
+    const [x1, y1] = projected[i];
+    const step = Math.hypot(x1 - x0, y1 - y0);
+    if (coverage[i - 1] !== coverage[i]) {
+      let low = 0;
+      let high = 1;
+      for (let iteration = 0; iteration < 8; iteration++) {
+        const middle = (low + high) / 2;
+        const point = lerpPoint(samples[i - 1], samples[i], middle);
+        if (coveringSheets(point, camera.toward) === coverage[i - 1]) low = middle;
+        else high = middle;
+      }
+      const t = (low + high) / 2;
+      const boundary = [lerp(x0, x1, t), lerp(y0, y1, t), distance + t * step];
+      run.push(boundary);
+      yield [coverage[i - 1], run];
+      run = [boundary];
+    }
+    distance += step;
+    run.push([x1, y1, distance]);
+  }
+  yield [coverage.at(-1), run];
+}
+
+function pointAt(path, distance) {
+  let low = 0;
+  let high = path.length - 1;
+  while (high - low > 1) {
+    const middle = (low + high) >> 1;
+    if (path[middle][2] <= distance) low = middle;
+    else high = middle;
+  }
+  const a = path[low];
+  const b = path[high];
+  if (b[2] === a[2]) return a;
+  return lerpPoint(a, b, clamp((distance - a[2]) / (b[2] - a[2]), 0, 1));
+}
+
+function* dashed(path, phase) {
+  const period = dash + gap;
+  const first = path[0][2];
+  const last = path.at(-1)[2];
+  let cursor = 0;
+  for (let i = Math.floor((first + phase) / period); i * period - phase < last; i++) {
+    const start = Math.max(first, i * period - phase);
+    const stop = Math.min(last, i * period - phase + dash);
+    if (stop - start < 1e-6) continue;
+    while (cursor < path.length && path[cursor][2] <= start) cursor++;
+    const piece = [pointAt(path, start)];
+    while (cursor < path.length && path[cursor][2] < stop) piece.push(path[cursor++]);
+    piece.push(pointAt(path, stop));
+    yield piece;
+  }
+}
+
+function projectedStrokes(paths, camera, ink) {
+  const groups = new Map();
+  for (const path of paths) {
+    const phase = path.length === 2 ? (path[0][2] + halfHeight) * camera.up[2] : 0;
+    for (const [covered, run] of strokeRuns(path, camera)) {
+      if (!groups.has(covered)) groups.set(covered, []);
+      const pieces = groups.get(covered);
+      if (ink && covered > 0) pieces.push(...dashed(run, phase));
+      else pieces.push(run);
+    }
+  }
+  return groups;
+}
+
+function projectOutlines(camera) {
+  return projectedStrokes([...rims, ...wingEdges, ...silhouette(camera)], camera, false);
+}
+
+function projectDiagram(scene, camera) {
+  const [offsetX, offsetY] = scene.offset;
+  const localTrails = scene.trails.map(path => path.map(([x, y, z]) => [x - offsetX, y - offsetY, z]));
+  return {
+    wires: projectedStrokes(scene.wires, camera, true),
+    trails: projectedStrokes(localTrails, camera, false),
+    meetings: scene.meetings.map(({name, point: [x, y, z]}) => ({
+      name,
+      position: project([x - offsetX, y - offsetY, z], camera),
+      scale: 1.18,
+    })),
+    dots: scene.dots.map(({point, scale, labels}) => ({position: project(point, camera), scale, labels})),
+  };
+}
+
+
+const screenVertex = `#version 300 es
+out vec2 uv;
+void main() {
+  vec2 position = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  uv = position;
+  gl_Position = vec4(position * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+const sheetFragment = `#version 300 es
+precision highp float;
+uniform vec2 viewport, origin;
+uniform float pixelsPerUnit;
+uniform vec3 right, up, toward;
+uniform float radius, halfHeight, outerWidth, opacity;
+uniform float stops[${model.shades.length}];
+uniform vec3 shades[${model.shades.length}];
+out vec4 color;
+
+vec3 shade(float facing) {
+  for (int i = 1; i < ${model.shades.length}; i++) {
+    if (facing <= stops[i]) {
+      return mix(shades[i - 1], shades[i], clamp((facing - stops[i - 1]) / (stops[i] - stops[i - 1]), 0.0, 1.0));
+    }
+  }
+  return shades[${model.shades.length - 1}];
+}
+
+void main() {
+  vec2 screen = (gl_FragCoord.xy - 0.5 * viewport) / pixelsPerUnit - origin;
+  vec3 ray = screen.x * right + screen.y * up;
+  vec3 paper = vec3(1.0);
+  vec3 wingTint = shade(abs(toward.y));
+  bool wing = false;
+  bool wingInFront = false;
+  if (abs(toward.y) > 0.00001) {
+    float hit = -ray.y / toward.y;
+    vec3 sheet = ray + hit * toward;
+    wing = abs(sheet.x) >= radius && abs(sheet.x) <= radius + outerWidth && abs(sheet.z) <= halfHeight;
+    wingInFront = sheet.x * toward.x > 0.0;
+  }
+  if (wing && !wingInFront) paper = mix(paper, wingTint, opacity);
+
+  // An orthographic ray meets the open cylinder at up to two points. The
+  // absolute facing angles agree, so both hits have the same blue tint.
+  float a = dot(toward.xy, toward.xy);
+  float b = dot(ray.xy, toward.xy);
+  float c = dot(ray.xy, ray.xy) - radius * radius;
+  float discriminant = b * b - a * c;
+  if (discriminant > 0.0) {
+    float root = sqrt(discriminant);
+    float zFar = ray.z + toward.z * ((-b - root) / a);
+    float zNear = ray.z + toward.z * ((-b + root) / a);
+    vec3 wallTint = shade(root / radius);
+    if (abs(zFar) <= halfHeight) paper = mix(paper, wallTint, opacity);
+    if (abs(zNear) <= halfHeight) paper = mix(paper, wallTint, opacity);
+  }
+  if (wing && wingInFront) paper = mix(paper, wingTint, opacity);
+  color = vec4(paper, 1.0);
+}`;
+
+const inkVertex = `#version 300 es
+layout(location = 0) in vec2 point;
+uniform vec2 scale, origin;
+void main() { gl_Position = vec4((point + origin) * scale, 0.0, 1.0); }`;
+
+const inkFragment = `#version 300 es
+precision highp float;
+uniform vec4 tone;
+out vec4 color;
+void main() { color = tone; }`;
+
+const presentFragment = `#version 300 es
+precision highp float;
+uniform sampler2D image;
+uniform vec2 outputSize;
+out vec4 color;
+
+// Measure how much of each source pixel is inside the output pixel. Two
+// adjacent samples can share one linear texture lookup with this weighting.
+void footprint(float start, float extent, float resolution, out vec2 centers, out vec2 weights) {
+  float first = floor(start);
+  vec4 edges = first + vec4(0.0, 1.0, 2.0, 3.0);
+  vec4 coverage = max(vec4(0.0), min(vec4(start + extent), edges + 1.0) - max(vec4(start), edges));
+  vec2 spans = vec2(coverage.x + coverage.y, coverage.z + coverage.w);
+  centers = (first + vec2(0.5, 2.5) + coverage.yw / max(spans, vec2(0.00001))) / resolution;
+  weights = spans / extent;
+}
+
+void main() {
+  vec2 inputSize = vec2(textureSize(image, 0));
+  vec2 extent = inputSize / outputSize;
+  vec2 corner = (gl_FragCoord.xy - 0.5) * extent;
+  vec2 x, y, wx, wy;
+  footprint(corner.x, extent.x, inputSize.x, x, wx);
+  footprint(corner.y, extent.y, inputSize.y, y, wy);
+  vec3 lower = wx.x * texture(image, vec2(x.x, y.x)).rgb;
+  if (wx.y > 0.0) lower += wx.y * texture(image, vec2(x.y, y.x)).rgb;
+  vec3 linear = wy.x * lower;
+  if (wy.y > 0.0) {
+    vec3 upper = wx.x * texture(image, vec2(x.x, y.y)).rgb;
+    if (wx.y > 0.0) upper += wx.y * texture(image, vec2(x.y, y.y)).rgb;
+    linear += wy.y * upper;
+  }
+  vec3 srgb = mix(1.055 * pow(linear, vec3(1.0 / 2.4)) - 0.055, 12.92 * linear, lessThanEqual(linear, vec3(0.0031308)));
+  color = vec4(srgb, 1.0);
+}`;
+
+function makeProgram(gl, vertex, fragment, names) {
+  const program = gl.createProgram();
+  const stages = [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]];
+  for (const [type, source] of stages) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
+    gl.attachShader(program, shader);
+    gl.deleteShader(shader);
+  }
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+  const uniforms = Object.fromEntries(names.map(name => [name, gl.getUniformLocation(program, name)]));
+  return {program, uniforms};
+}
+
+function toLinear(hex) {
+  return [0, 2, 4].map(index => {
+    const channel = parseInt(hex.slice(index, index + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+}
+
+function addRibbon(vertices, path, width) {
+  const points = [path[0]];
+  const normals = [];
+  for (const next of path.slice(1)) {
+    const last = points.at(-1);
+    const dx = next[0] - last[0];
+    const dy = next[1] - last[1];
+    const distance = Math.hypot(dx, dy);
+    if (distance > 1e-6) {
+      points.push(next);
+      normals.push([-dy / distance, dx / distance]);
+    }
+  }
+  if (!normals.length) return;
+
+  let previous;
+  for (let i = 0; i < points.length; i++) {
+    const [x, y] = points[i];
+    const before = normals[Math.max(0, i - 1)];
+    const after = normals[Math.min(i, normals.length - 1)];
+    const nx = before[0] + after[0];
+    const ny = before[1] + after[1];
+    const norm = Math.hypot(nx, ny);
+    const [mx, my] = norm < 1e-6 ? after : [nx / norm, ny / norm];
+    const thickness = (0.5 * width) / Math.max(0.5, mx * after[0] + my * after[1]);
+    const dx = thickness * mx;
+    const dy = thickness * my;
+    const left = [x + dx, y + dy];
+    const right = [x - dx, y - dy];
+    if (previous) vertices.push(...previous.left, ...previous.right, ...left, ...previous.right, ...right, ...left);
+    previous = {left, right};
+  }
+}
+
+function strokeBatches(groups, width, tint, transmission = 1 - model.sheetOpacity) {
+  return [...groups.entries()].sort(([a], [b]) => b - a).map(([covered, paths]) => {
+    const data = [];
+    for (const path of paths) addRibbon(data, path, width);
+    return {vertices: new Float32Array(data), color: [...tint, transmission ** covered]};
+  });
+}
+
+function dotBatch(dots, color) {
+  const data = [];
+  const steps = 40;
+  for (const {position: [x, y], scale} of dots) {
+    const radius = model.dotRadius * scale;
+    let lastX = x + radius;
+    let lastY = y;
+    for (let i = 1; i <= steps; i++) {
+      const angle = 2 * Math.PI * i / steps;
+      const nextX = x + radius * Math.cos(angle);
+      const nextY = y + radius * Math.sin(angle);
+      data.push(x, y, lastX, lastY, nextX, nextY);
+      lastX = nextX;
+      lastY = nextY;
+    }
+  }
+  return {vertices: new Float32Array(data), color: [...color, 1]};
+}
+
+function createRenderer(canvas) {
+  const gl = canvas.getContext('webgl2', {alpha: false, antialias: false, depth: false});
+  if (!gl) throw Error('This diagram requires WebGL 2.');
+
+  const sheet = makeProgram(gl, screenVertex, sheetFragment,
+    ['viewport', 'origin', 'pixelsPerUnit', 'right', 'up', 'toward', 'radius', 'halfHeight', 'outerWidth', 'opacity', 'stops[0]', 'shades[0]']);
+  const ink = makeProgram(gl, inkVertex, inkFragment, ['scale', 'origin', 'tone']);
+  const present = makeProgram(gl, screenVertex, presentFragment, ['image', 'outputSize']);
+  gl.useProgram(sheet.program);
+  gl.uniform1f(sheet.uniforms.radius, model.radius);
+  gl.uniform1f(sheet.uniforms.halfHeight, model.halfHeight);
+  gl.uniform1f(sheet.uniforms.outerWidth, model.outerWidth);
+  gl.uniform1f(sheet.uniforms.opacity, model.sheetOpacity);
+  gl.uniform1fv(sheet.uniforms['stops[0]'], model.shades.map(([stop]) => stop));
+  gl.uniform3fv(sheet.uniforms['shades[0]'], model.shades.flatMap(([, shade]) => toLinear(shade)));
+  gl.useProgram(present.program);
+  gl.uniform1i(present.uniforms.image, 0);
+
+  const paper = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, paper);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const framebuffer = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, paper, 0);
+
+  const vertices = gl.createBuffer();
+  const strokes = gl.createVertexArray();
+  gl.bindVertexArray(strokes);
+  gl.bindBuffer(gl.ARRAY_BUFFER, vertices);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+  const edgeTint = toLinear(model.edge);
+  const inkTint = toLinear(model.ink);
+  const trailTint = toLinear('CC3E63');
+  let cachedCamera;
+  let outlines;
+  let width = 0;
+  let height = 0;
+  let screenWidth = 0;
+  let screenHeight = 0;
+  const textureLimit = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2_000_000 / Math.max(1, rect.width * rect.height)));
+    const nextWidth = Math.max(1, Math.round(rect.width * dpr));
+    const nextHeight = Math.max(1, Math.round(rect.height * dpr));
+    if (nextWidth === screenWidth && nextHeight === screenHeight) return;
+    canvas.width = screenWidth = nextWidth;
+    canvas.height = screenHeight = nextHeight;
+    const antialias = Math.min(3, textureLimit / Math.max(screenWidth, screenHeight),
+      Math.sqrt(5_000_000 / (screenWidth * screenHeight)));
+    width = Math.round(screenWidth * antialias);
+    height = Math.round(screenHeight * antialias);
+    gl.bindTexture(gl.TEXTURE_2D, paper);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+      throw Error('The diagram framebuffer could not be initialized.');
+    }
+  }
+
+  function draw(scene, camera, zoom) {
+    const minWidth = 2 * Math.max(model.radius + model.outerWidth, model.halfHeight) + 0.62;
+    const [travelX, travelY] = project(railTravel, camera);
+    const [originX, originY] = project(scene.offset, camera);
+    const pixelsPerUnit = zoom * Math.min(
+      height / (model.cameraScale + Math.abs(travelY)),
+      width / (minWidth + Math.abs(travelX)),
+    );
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+    gl.viewport(0, 0, width, height);
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(null);
+    gl.useProgram(sheet.program);
+    gl.uniform2f(sheet.uniforms.viewport, width, height);
+    gl.uniform2f(sheet.uniforms.origin, originX, originY);
+    gl.uniform1f(sheet.uniforms.pixelsPerUnit, pixelsPerUnit);
+    gl.uniform3fv(sheet.uniforms.right, camera.right);
+    gl.uniform3fv(sheet.uniforms.up, camera.up);
+    gl.uniform3fv(sheet.uniforms.toward, camera.toward);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    if (cachedCamera !== camera) {
+      outlines = strokeBatches(projectOutlines(camera), model.edgeWidth, edgeTint);
+      cachedCamera = camera;
+    }
+    const projected = projectDiagram(scene, camera);
+    const wires = strokeBatches(projected.wires, model.wireWidth, inkTint);
+    const trails = strokeBatches(projected.trails, trailWidth, trailTint, trailTransmission);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(ink.program);
+    gl.uniform2f(ink.uniforms.scale, 2 * pixelsPerUnit / width, 2 * pixelsPerUnit / height);
+    gl.uniform2f(ink.uniforms.origin, originX, originY);
+    gl.bindVertexArray(strokes);
+    const markers = dotBatch(projected.meetings, trailTint);
+    for (const {vertices: batch, color} of [...outlines, ...wires, ...trails, markers, dotBatch(projected.dots, inkTint)]) {
+      if (!batch.length) continue;
+      gl.uniform4fv(ink.uniforms.tone, color);
+      gl.bufferData(gl.ARRAY_BUFFER, batch, gl.STREAM_DRAW);
+      gl.drawArrays(gl.TRIANGLES, 0, batch.length / 2);
+    }
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, screenWidth, screenHeight);
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(null);
+    gl.useProgram(present.program);
+    gl.uniform2f(present.uniforms.outputSize, screenWidth, screenHeight);
+    gl.bindTexture(gl.TEXTURE_2D, paper);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    const toViewport = ({position: [x, y], scale, ...details}) => ({
+      ...details,
+      x: 0.5 + (x + originX) * pixelsPerUnit / width,
+      y: 0.5 - (y + originY) * pixelsPerUnit / height,
+      radiusX: model.dotRadius * scale * pixelsPerUnit / width,
+    });
+    return {dots: projected.dots.map(toViewport), meetings: projected.meetings.map(toViewport)};
+  }
+
+  return {resize, draw};
+}
+
+
+const radians = Math.PI / 180;
+const defaultYaw = model.azimuth * radians;
+const defaultPitch = model.elevation * radians;
+const pitchLimit = 75 * radians;
+
+function reflectTimeline(timeline, time) {
+  const seek = Number(time.toFixed(2));
+  const valueText = `${seek.toFixed(2)} seconds of ${duration} seconds`;
+  if (Number(timeline.value) === seek && timeline.getAttribute('aria-valuetext') === valueText) return;
+  timeline.value = seek;
+  timeline.style.setProperty('--position', `${seek / duration * 100}%`);
+  timeline.setAttribute('aria-valuetext', valueText);
+}
+
+function initializeViewer(viewer, onPlaybackChange) {
+  const canvas = viewer.querySelector('canvas');
+  const labelLayer = viewer.querySelector('.point-labels');
+  const pointLabels = new Map(Array.from(labelLayer.querySelectorAll('[data-point]'),
+    label => [label.getAttribute('data-point'), label]));
+  const meetingLabels = new Map(Array.from(labelLayer.querySelectorAll('[data-meeting]'),
+    label => [label.getAttribute('data-meeting'), label]));
+  const play = viewer.querySelector('.playback');
+  const timeline = viewer.querySelector('.timeline');
+  const reset = viewer.querySelector('.reset-playback');
+  const status = viewer.querySelector('[role="status"]');
+  const reverse = viewer.hasAttribute('data-reverse');
+
+  let renderer;
+  let yaw = defaultYaw;
+  let pitch = defaultPitch;
+  let zoom = 1;
+  let camera = orthographicCamera(yaw, pitch);
+  let time = 0;
+  let playing = false;
+  let previousTick;
+  let animation;
+  let needsResize = true;
+
+  function placeLabel(label, {x, y, radiusX}, onLeft) {
+    label.toggleAttribute('data-left', onLeft);
+    label.style.left = `${(x + (onLeft ? -radiusX : radiusX)) * 100}%`;
+    label.style.top = `${y * 100}%`;
+  }
+
+  function draw() {
+    const scene = {
+      ...diagram(frameAt(time, reverse)),
+      ...railGeometry(time, reverse),
+      offset: diagramOffset(time),
+    };
+    const {dots, meetings} = renderer.draw(scene, camera, zoom);
+    for (const dot of dots) {
+      for (const name of dot.labels) {
+        placeLabel(pointLabels.get(name), dot, model.sides[name] * camera.right[0] < 0);
+      }
+    }
+    for (const [name, label] of meetingLabels) {
+      const meeting = meetings.find(meeting => meeting.name === name);
+      label.toggleAttribute('hidden', !meeting);
+      if (meeting) placeLabel(label, meeting, model.sides[name] * camera.right[0] > 0);
+    }
+    labelLayer.hidden = false;
+  }
+
+  function reflectTime() {
+    play.disabled = time >= duration;
+    reflectTimeline(timeline, time);
+    onPlaybackChange();
+  }
+
+  function frame(now) {
+    animation = undefined;
+    if (playing && previousTick !== undefined) {
+      time = Math.min(duration, time + (now - previousTick) / 1000);
+      if (time >= duration) setPlaying(false);
+    }
+    previousTick = playing ? now : undefined;
+    try {
+      if (needsResize) {
+        renderer.resize();
+        needsResize = false;
+      }
+      draw();
+      reflectTime();
+    } catch (error) {
+      reportError(error);
+      return;
+    }
+    if (playing) requestDraw();
+  }
+
+  function requestDraw() {
+    if (renderer && animation === undefined) animation = requestAnimationFrame(frame);
+  }
+
+  function setPlaying(next) {
+    if (next === playing || (next && time >= duration)) return;
+    playing = next;
+    previousTick = undefined;
+    play.dataset.playing = String(next);
+    play.setAttribute('aria-label', next ? 'Pause animation' : 'Play animation');
+    if (next) requestDraw();
+    onPlaybackChange();
+  }
+
+  function seek(position) {
+    time = position;
+    setPlaying(false);
+    requestDraw();
+  }
+
+  function rotate(horizontal, vertical) {
+    yaw = (yaw - horizontal) % (2 * Math.PI);
+    pitch = clamp(pitch + vertical, -pitchLimit, pitchLimit);
+    camera = orthographicCamera(yaw, pitch);
+    requestDraw();
+  }
+
+  function changeZoom(ratio) {
+    zoom = clamp(zoom * ratio, 0.55, 3.2);
+    requestDraw();
+  }
+
+  function resetCamera() {
+    yaw = defaultYaw;
+    pitch = defaultPitch;
+    zoom = 1;
+    camera = orthographicCamera(yaw, pitch);
+    requestDraw();
+  }
+
+  function reportError(error) {
+    console.error(error);
+    if (animation !== undefined) cancelAnimationFrame(animation);
+    animation = undefined;
+    renderer = undefined;
+    previousTick = undefined;
+    labelLayer.hidden = true;
+    status.textContent = error.message;
+    play.disabled = timeline.disabled = reset.disabled = true;
+    onPlaybackChange();
+  }
+
+  function initialize() {
+    try {
+      renderer = createRenderer(canvas);
+      needsResize = true;
+      status.textContent = '';
+      play.disabled = time >= duration;
+      timeline.disabled = reset.disabled = false;
+      requestDraw();
+      onPlaybackChange();
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  timeline.max = duration;
+  play.addEventListener('click', () => setPlaying(!playing));
+  reset.addEventListener('click', () => seek(0));
+  timeline.addEventListener('input', () => seek(Number(timeline.value)));
+
+  const pointers = new Map();
+  function pointerDistance() {
+    const [a, b] = pointers.values();
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  }
+
+  canvas.addEventListener('pointerdown', event => {
+    if (!renderer || event.button !== 0 || pointers.size >= 2) return;
+    canvas.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, {x: event.clientX, y: event.clientY});
+    canvas.dataset.dragging = '';
+  });
+  canvas.addEventListener('pointermove', event => {
+    const previous = pointers.get(event.pointerId);
+    if (!previous) return;
+    const distance = pointerDistance();
+    pointers.set(event.pointerId, {x: event.clientX, y: event.clientY});
+    if (pointers.size === 1) {
+      rotate((event.clientX - previous.x) * 0.005, (event.clientY - previous.y) * 0.005);
+    } else if (distance > 2) {
+      changeZoom(pointerDistance() / distance);
+    }
+  });
+  function releasePointer(event) {
+    pointers.delete(event.pointerId);
+    if (pointers.size === 0) delete canvas.dataset.dragging;
+  }
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, releasePointer);
+
+  canvas.addEventListener('wheel', event => {
+    if (!renderer || event.ctrlKey) return;
+    event.preventDefault();
+    const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientHeight : 1;
+    changeZoom(Math.exp(clamp(-event.deltaY * units * 0.0015, -0.5, 0.5)));
+  }, {passive: false});
+  canvas.addEventListener('keydown', event => {
+    if (!renderer) return;
+    const step = (event.shiftKey ? 15 : 5) * radians;
+    switch (event.key) {
+      case 'ArrowLeft': rotate(step, 0); break;
+      case 'ArrowRight': rotate(-step, 0); break;
+      case 'ArrowUp': rotate(0, step); break;
+      case 'ArrowDown': rotate(0, -step); break;
+      case '+': case '=': changeZoom(1.12); break;
+      case '-': changeZoom(1 / 1.12); break;
+      case 'Home': resetCamera(); break;
+      case ' ': setPlaying(!playing); break;
+      default: return;
+    }
+    event.preventDefault();
+  });
+
+  new ResizeObserver(() => {
+    needsResize = true;
+    requestDraw();
+  }).observe(canvas);
+  window.addEventListener('resize', () => {
+    needsResize = true;
+    requestDraw();
+  });
+  canvas.addEventListener('webglcontextlost', event => {
+    event.preventDefault();
+    if (animation !== undefined) cancelAnimationFrame(animation);
+    animation = undefined;
+    renderer = undefined;
+    previousTick = undefined;
+    labelLayer.hidden = true;
+    status.textContent = 'The graphics context is temporarily unavailable.';
+    play.disabled = timeline.disabled = reset.disabled = true;
+    onPlaybackChange();
+  });
+  canvas.addEventListener('webglcontextrestored', initialize);
+  initialize();
+  return {
+    get time() { return time; },
+    get playing() { return playing; },
+    get ready() { return Boolean(renderer); },
+    seek,
+    setPlaying,
+  };
+}
+
+function initializeSharedControls(controls, viewers) {
+  const play = controls.querySelector('.playback');
+  const timeline = controls.querySelector('.timeline');
+  const reset = controls.querySelector('.reset-playback');
+  timeline.max = duration;
+  controls.setAttribute('aria-label', 'Controls for both animations');
+  timeline.setAttribute('aria-label', 'Playback position for both animations');
+  reset.setAttribute('aria-label', 'Reset both animations');
+
+  const earliestTime = () => Math.min(...viewers.map(viewer => viewer.time));
+  const bothPlaying = () => viewers.every(viewer => viewer.playing);
+  const seekBoth = position => viewers.forEach(viewer => viewer.seek(position));
+
+  function reflectSharedPlayback() {
+    const position = earliestTime();
+    const playing = bothPlaying();
+    const ready = viewers.every(viewer => viewer.ready);
+    play.disabled = !ready || position >= duration;
+    timeline.disabled = reset.disabled = !ready;
+    play.dataset.playing = String(playing);
+    play.setAttribute('aria-label', playing ? 'Pause both animations' : 'Play both animations');
+    reflectTimeline(timeline, position);
+  }
+
+  play.addEventListener('click', () => {
+    const next = !bothPlaying();
+    if (next) seekBoth(earliestTime());
+    viewers.forEach(viewer => viewer.setPlaying(next));
+  });
+  timeline.addEventListener('input', () => seekBoth(Number(timeline.value)));
+  reset.addEventListener('click', () => seekBoth(0));
+  reflectSharedPlayback();
+  return reflectSharedPlayback;
+}
+
+const template = document.querySelector('#viewer-template');
+let reflectSharedPlayback = () => {};
+const viewers = Array.from(document.querySelectorAll('.viewer'), viewer => {
+  viewer.append(template.content.cloneNode(true));
+  return initializeViewer(viewer, () => reflectSharedPlayback());
+});
+const sharedControls = template.content.querySelector('.controls').cloneNode(true);
+document.querySelector('.shared-playback').append(sharedControls);
+reflectSharedPlayback = initializeSharedControls(sharedControls, viewers);
+
+})();
+</script>
+</body>
+</html>
